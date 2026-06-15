@@ -1,0 +1,1077 @@
+openapi: 3.0.3
+info:
+  title: KebaCode CCC API
+  version: 1.0.0
+  description: |-
+    API REST du système KebaCode CCC — Children's Coding Club RDC.
+
+    ## Authentification
+    - **Mode Public** : en-tête `X-Session-Id` (UUID de session)
+    - **Mode Formateur** : Bearer JWT via `POST /api/auth/login`
+
+    ## Pipeline NLP
+    Chaque réponse passe par : Lexer → Corrector → Parser LL(1) → Semantic → Scorer
+paths:
+  /api/auth/login:
+    post:
+      operationId: auth_login_create
+      description: Login formateur avec login + mot_de_passe. Retourne un JWT valable
+        4 heures.
+      summary: Connexion formateur
+      tags:
+      - Authentification
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FormateurLoginRequest'
+            examples:
+              LoginAdmin:
+                value:
+                  login: admin_ccc
+                  mot_de_passe: Admin2026!
+                summary: Login admin
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/FormateurLoginRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FormateurLoginRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JWTResponse'
+          description: ''
+        '401':
+          description: Identifiants incorrects
+  /api/command/parse:
+    post:
+      operationId: command_parse_create
+      description: |-
+        Analyse une commande mini-français (Grammaire B).
+        Pipeline : Lexer → Corrector → Parser LL(1).
+        **JWT requis.**
+      summary: Analyser une commande formateur
+      tags:
+      - Commandes formateur
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommandRequest'
+            examples:
+              CommandeValide:
+                value:
+                  texte: afficher les statistiques
+                summary: Commande valide
+              CommandeAvecTypo:
+                value:
+                  texte: afficher stat
+                summary: Commande avec typo
+              CommandeFiltre:
+                value:
+                  texte: chercher adolescents de Kinshasa
+                summary: Commande filtre
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CommandRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CommandRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultatCommande'
+          description: ''
+  /api/command/predict:
+    get:
+      operationId: command_predict_retrieve
+      description: 'Autocomplete : retourne jusqu''à 5 suggestions pour un préfixe
+        de commande. **JWT requis.**'
+      summary: Autocomplete commandes
+      parameters:
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: 'Préfixe de la commande (ex: ''aff'')'
+        required: true
+      tags:
+      - Commandes formateur
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Suggestions'
+              examples:
+                Préfixe"aff":
+                  value:
+                    suggestions:
+                    - afficher les statistiques
+                    - afficher les erreurs
+                  summary: Préfixe "aff"
+          description: ''
+  /api/export/campaign/{id}:
+    get:
+      operationId: export_campaign_retrieve
+      description: Export JSON des participants et scores d'une campagne. **JWT requis.**
+      summary: Exporter les données d'une campagne
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Statistiques
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportCampagne'
+          description: ''
+        '404':
+          description: Campagne introuvable
+  /api/question:
+    post:
+      operationId: question_create
+      description: Ajoute une nouvelle question au questionnaire. **JWT requis.**
+      summary: Créer une question
+      tags:
+      - Questions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuestionRequest'
+            examples:
+              QuestionFermée:
+                value:
+                  texte_fr: As-tu déjà été victime de cyberharcèlement ?
+                  categorie: cybersécurité
+                  type: fermee
+                  poids: 25
+                  niveau_min: 10
+                  niveau_max: 120
+                  ordre: 11
+                summary: Question fermée
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/QuestionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/QuestionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Question'
+          description: ''
+        '400':
+          description: Données invalides
+  /api/question/{id}:
+    put:
+      operationId: question_update
+      description: Modifie ou désactive (soft delete) une question. **JWT requis.**
+      summary: Modifier une question
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Questions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuestionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/QuestionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/QuestionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Question'
+          description: ''
+        '404':
+          description: Question introuvable
+    delete:
+      operationId: question_destroy
+      description: Modifie ou désactive (soft delete) une question. **JWT requis.**
+      summary: Désactiver une question (soft delete)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Questions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesactivationOK'
+          description: ''
+        '404':
+          description: Question introuvable
+  /api/recommendation/{session_id}:
+    get:
+      operationId: recommendation_retrieve
+      description: Calcule (si besoin) et retourne la recommandation de parcours CCC
+        pour une session.
+      summary: Obtenir la recommandation
+      parameters:
+      - in: path
+        name: session_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Sessions publiques
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecommandationComplete'
+          description: ''
+        '404':
+          description: Session introuvable
+  /api/session/{id}:
+    get:
+      operationId: session_retrieve
+      description: Charge l'état courant d'une session et retourne la prochaine question.
+      summary: Charger une session
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: pk
+        schema:
+          type: string
+          format: uuid
+        description: UUID de la session
+        required: true
+      tags:
+      - Sessions publiques
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionAvecQuestion'
+          description: ''
+        '404':
+          description: Session introuvable
+  /api/session/{id}/answer:
+    post:
+      operationId: session_answer_create
+      description: |-
+        Enregistre une réponse et exécute le pipeline NLP complet :
+        Lexer → Corrector → Parser LL(1) → Analyse sémantique → Scoring.
+      summary: Enregistrer une réponse
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Sessions publiques
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnswerRequest'
+            examples:
+              RéponseOUI:
+                value:
+                  question_id: 4
+                  contenu: oui
+                summary: Réponse OUI
+              RéponseLibre:
+                value:
+                  question_id: 10
+                  contenu: je regarde des vidéos sur YouTube
+                summary: Réponse libre
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AnswerRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AnswerRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultatReponse'
+          description: ''
+        '400':
+          description: Données invalides ou session terminée
+        '404':
+          description: Session ou question introuvable
+  /api/session/create:
+    post:
+      operationId: session_create_create
+      description: |-
+        Crée une nouvelle session ou propose de reprendre une session interrompue
+        (< 7 jours) pour le même prénom.
+      summary: Créer ou reprendre une session
+      tags:
+      - Sessions publiques
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionCreateRequest'
+            examples:
+              NouvelleSession:
+                value:
+                  nom: Jean
+                  age: 14
+                  niveau_scolaire: secondaire
+                  langue: fr
+                summary: Nouvelle session
+              AvecCampagne:
+                value:
+                  nom: Marie
+                  age: 12
+                  campagne_id: 550e8400-e29b-41d4-a716-446655440000
+                summary: Avec campagne
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SessionCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SessionCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionCreee'
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionReprise'
+          description: ''
+        '400':
+          description: Données invalides
+  /api/stats/campaign/{id}:
+    get:
+      operationId: stats_campaign_retrieve
+      description: Statistiques détaillées d'une campagne (participants, scores, taux
+        de complétion). **JWT requis.**
+      summary: Statistiques d'une campagne
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Statistiques
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatsCampagne'
+          description: ''
+        '404':
+          description: Campagne introuvable
+  /api/stats/dashboard:
+    get:
+      operationId: stats_dashboard_retrieve
+      description: 'Tableau de bord global : tous utilisateurs, toutes campagnes (R20
+        CDC). **JWT requis.**'
+      summary: Tableau de bord global
+      tags:
+      - Statistiques
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+          description: ''
+components:
+  schemas:
+    AnswerRequest:
+      type: object
+      properties:
+        question_id:
+          type: integer
+        contenu:
+          type: string
+          minLength: 1
+          maxLength: 2000
+      required:
+      - contenu
+      - question_id
+    CategorieSemantiqueEnum:
+      enum:
+      - SEM_SAFE
+      - SEM_RISK
+      - SEM_UNKN
+      - SEM_NEUT
+      - SEM_ALERT
+      type: string
+      description: |-
+        * `SEM_SAFE` - SEM_SAFE
+        * `SEM_RISK` - SEM_RISK
+        * `SEM_UNKN` - SEM_UNKN
+        * `SEM_NEUT` - SEM_NEUT
+        * `SEM_ALERT` - SEM_ALERT
+    CommandRequest:
+      type: object
+      properties:
+        texte:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required:
+      - texte
+    Correction:
+      type: object
+      properties:
+        niveau:
+          type: integer
+        correction:
+          type: string
+        message:
+          type: string
+      required:
+      - correction
+      - message
+      - niveau
+    Dashboard:
+      type: object
+      properties:
+        utilisateurs:
+          type: integer
+        sessions_terminees:
+          type: integer
+        score_moyen:
+          type: number
+          format: double
+        risque_eleve:
+          type: integer
+      required:
+      - risque_eleve
+      - score_moyen
+      - sessions_terminees
+      - utilisateurs
+    DesactivationOK:
+      type: object
+      properties:
+        detail:
+          type: string
+      required:
+      - detail
+    ExportCampagne:
+      type: object
+      properties:
+        campagne:
+          type: string
+        participants:
+          type: array
+          items:
+            $ref: '#/components/schemas/ParticipantExport'
+      required:
+      - campagne
+      - participants
+    FormateurLoginRequest:
+      type: object
+      properties:
+        login:
+          type: string
+          minLength: 1
+        mot_de_passe:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - login
+      - mot_de_passe
+    JWTResponse:
+      type: object
+      properties:
+        access:
+          type: string
+          description: JWT access token (Bearer)
+        refresh:
+          type: string
+          description: JWT refresh token
+        login:
+          type: string
+        droits:
+          type: string
+      required:
+      - access
+      - droits
+      - login
+      - refresh
+    NiveauEnum:
+      enum:
+      - faible
+      - moyen
+      - eleve
+      type: string
+      description: |-
+        * `faible` - faible
+        * `moyen` - moyen
+        * `eleve` - eleve
+    NiveauScolaireEnum:
+      enum:
+      - primaire
+      - secondaire
+      - universite
+      - autre
+      type: string
+      description: |-
+        * `primaire` - primaire
+        * `secondaire` - secondaire
+        * `universite` - universite
+        * `autre` - autre
+    ParticipantExport:
+      type: object
+      properties:
+        nom:
+          type: string
+        age:
+          type: integer
+          nullable: true
+        score:
+          type: integer
+        parcours:
+          type: string
+        recommandation:
+          type: string
+      required:
+      - age
+      - nom
+      - parcours
+      - recommandation
+      - score
+    Proposition:
+      type: object
+      description: Une proposition de réponse avec traductions dans les 6 langues
+        CCC.
+      properties:
+        fr:
+          type: string
+        en:
+          type: string
+        ln:
+          type: string
+          description: Lingala
+        sw:
+          type: string
+          description: Swahili
+        kg:
+          type: string
+          description: Kikongo
+        lua:
+          type: string
+          description: Tshiluba
+      required:
+      - en
+      - fr
+      - kg
+      - ln
+      - lua
+      - sw
+    Question:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        texte_fr:
+          type: string
+        texte_en:
+          type: string
+          nullable: true
+        texte_ln:
+          type: string
+          nullable: true
+        texte_sw:
+          type: string
+          nullable: true
+        categorie:
+          type: string
+          maxLength: 50
+        niveau_min:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+        niveau_max:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+        type:
+          $ref: '#/components/schemas/TypeEnum'
+        poids:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+        active:
+          type: boolean
+        ordre:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+      required:
+      - categorie
+      - id
+      - texte_fr
+    QuestionPropositions:
+      type: object
+      description: Question enrichie avec propositions de réponses générées par le
+        LLM.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        texte_fr:
+          type: string
+        texte_en:
+          type: string
+          nullable: true
+        texte_ln:
+          type: string
+          nullable: true
+        texte_sw:
+          type: string
+          nullable: true
+        categorie:
+          type: string
+          maxLength: 50
+        niveau_min:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+        niveau_max:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+        type:
+          $ref: '#/components/schemas/TypeEnum'
+        poids:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+        active:
+          type: boolean
+        ordre:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+        propositions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Proposition'
+          readOnly: true
+          description: 3-4 propositions multilingues ([] si LLM indisponible → zone
+            de texte libre)
+      required:
+      - categorie
+      - id
+      - propositions
+      - texte_fr
+    QuestionRequest:
+      type: object
+      properties:
+        texte_fr:
+          type: string
+          minLength: 1
+        texte_en:
+          type: string
+          nullable: true
+        texte_ln:
+          type: string
+          nullable: true
+        texte_sw:
+          type: string
+          nullable: true
+        categorie:
+          type: string
+          minLength: 1
+          maxLength: 50
+        niveau_min:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+        niveau_max:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+        type:
+          $ref: '#/components/schemas/TypeEnum'
+        poids:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+        active:
+          type: boolean
+        ordre:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+      required:
+      - categorie
+      - texte_fr
+    RecommandationComplete:
+      type: object
+      properties:
+        id:
+          type: integer
+        texte:
+          type: string
+        niveau_risque:
+          type: integer
+        parcours_code:
+          type: string
+        parcours_nom:
+          type: string
+        score_risque:
+          type: integer
+        niveau:
+          $ref: '#/components/schemas/NiveauEnum'
+      required:
+      - id
+      - niveau
+      - niveau_risque
+      - parcours_code
+      - parcours_nom
+      - score_risque
+      - texte
+    ResultatCommande:
+      type: object
+      properties:
+        succes:
+          type: boolean
+        tokens:
+          type: array
+          items:
+            $ref: '#/components/schemas/Token'
+        arbre:
+          type: object
+          additionalProperties: {}
+          nullable: true
+          description: Arbre syntaxique sérialisé (null si erreur)
+        corrections:
+          type: array
+          items:
+            $ref: '#/components/schemas/Correction'
+        erreur:
+          type: string
+          nullable: true
+      required:
+      - arbre
+      - corrections
+      - erreur
+      - succes
+      - tokens
+    ResultatReponse:
+      type: object
+      properties:
+        reponse_id:
+          type: integer
+        categorie_semantique:
+          $ref: '#/components/schemas/CategorieSemantiqueEnum'
+        confiance:
+          type: integer
+          description: Confiance 0-100
+        llm_requis:
+          type: boolean
+          description: True si confiance < 70% → DeepSeek consulté
+        score_session:
+          type: integer
+          description: Score risque 0-100
+        prochaine_question:
+          allOf:
+          - $ref: '#/components/schemas/QuestionPropositions'
+          nullable: true
+        enquete_terminee:
+          type: boolean
+      required:
+      - categorie_semantique
+      - confiance
+      - enquete_terminee
+      - llm_requis
+      - prochaine_question
+      - reponse_id
+      - score_session
+    SessionAvecQuestion:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        etat_courant:
+          type: string
+        score:
+          type: integer
+        langue:
+          type: string
+        terminee:
+          type: boolean
+        prochaine_question:
+          allOf:
+          - $ref: '#/components/schemas/QuestionPropositions'
+          nullable: true
+      required:
+      - etat_courant
+      - id
+      - langue
+      - prochaine_question
+      - score
+      - terminee
+    SessionCreateRequest:
+      type: object
+      properties:
+        nom:
+          type: string
+          minLength: 1
+          maxLength: 100
+        prenom:
+          type: string
+          maxLength: 100
+        age:
+          type: integer
+          nullable: true
+        sexe:
+          allOf:
+          - $ref: '#/components/schemas/SexeEnum'
+          default: NR
+        niveau_scolaire:
+          allOf:
+          - $ref: '#/components/schemas/NiveauScolaireEnum'
+          default: autre
+        etablissement:
+          type: string
+        langue:
+          type: string
+          minLength: 1
+          default: fr
+          maxLength: 5
+        campagne_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - nom
+    SessionCreee:
+      type: object
+      properties:
+        session_id:
+          type: string
+          format: uuid
+        reprise:
+          type: boolean
+        message:
+          type: string
+        etat:
+          type: string
+        premiere_question:
+          allOf:
+          - $ref: '#/components/schemas/QuestionPropositions'
+          nullable: true
+      required:
+      - etat
+      - message
+      - premiere_question
+      - reprise
+      - session_id
+    SessionReprise:
+      type: object
+      properties:
+        session_id:
+          type: string
+          format: uuid
+        reprise:
+          type: boolean
+        message:
+          type: string
+        etat:
+          type: string
+        prochaine_question:
+          allOf:
+          - $ref: '#/components/schemas/QuestionPropositions'
+          nullable: true
+      required:
+      - etat
+      - message
+      - prochaine_question
+      - reprise
+      - session_id
+    SexeEnum:
+      enum:
+      - M
+      - F
+      - A
+      - NR
+      type: string
+      description: |-
+        * `M` - M
+        * `F` - F
+        * `A` - A
+        * `NR` - NR
+    StatsCampagne:
+      type: object
+      properties:
+        campagne:
+          type: string
+        total_sessions:
+          type: integer
+        sessions_terminees:
+          type: integer
+        score_moyen:
+          type: number
+          format: double
+        risque_eleve:
+          type: integer
+          description: Nb participants score > 70
+        taux_completion:
+          type: number
+          format: double
+          description: Pourcentage 0-100
+      required:
+      - campagne
+      - risque_eleve
+      - score_moyen
+      - sessions_terminees
+      - taux_completion
+      - total_sessions
+    Suggestions:
+      type: object
+      properties:
+        suggestions:
+          type: array
+          items:
+            type: string
+      required:
+      - suggestions
+    Token:
+      type: object
+      properties:
+        type:
+          type: string
+        valeur:
+          type: string
+      required:
+      - type
+      - valeur
+    TypeEnum:
+      enum:
+      - fermee
+      - libre
+      - echelle
+      type: string
+      description: |-
+        * `fermee` - Fermée
+        * `libre` - Libre
+        * `echelle` - Échelle
+  securitySchemes:
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+tags:
+- name: Sessions publiques
+  description: Gestion des sessions utilisateur
+- name: Authentification
+  description: Login formateur → JWT
+- name: Commandes formateur
+  description: Mode formateur — mini-français
+- name: Questions
+  description: CRUD questions du questionnaire
+- name: Statistiques
+  description: Tableaux de bord et exports

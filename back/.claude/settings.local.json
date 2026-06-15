@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dir \"c:/Users/HP/Documents/CCC/PROJET 06-KABU DIANZAMBI DON/back\")",
+      "Bash(pip --version)",
+      "PowerShell(py -3 --version 2>&1)",
+      "PowerShell(py --version 2>&1)",
+      "PowerShell(& \"C:\\\\Python314\\\\python.exe\" --version 2>&1)",
+      "PowerShell(& \"C:\\\\Python314\\\\python.exe\" -m pip --version 2>&1)",
+      "PowerShell(py -3 -c \"import sys; print\\(sys.executable\\); print\\(sys.prefix\\)\" 2>&1)",
+      "Read(//c/Users/HP/AppData/Local/Python/**)",
+      "PowerShell(& \"C:\\\\Users\\\\HP\\\\AppData\\\\Local\\\\Python\\\\bin\\\\python.exe\" --version 2>&1)",
+      "PowerShell(& \"C:\\\\Users\\\\HP\\\\AppData\\\\Local\\\\Python\\\\bin\\\\python.exe\" -m pip --version 2>&1)",
+      "PowerShell($PYEXE = \"C:\\\\Users\\\\HP\\\\AppData\\\\Local\\\\Python\\\\bin\\\\python.exe\"; Set-Location \"C:\\\\Users\\\\HP\\\\Documents\\\\CCC\\\\PROJET 06-KABU DIANZAMBI DON\\\\back\"; & $PYEXE -m venv venv 2>&1)"
+    ]
+  }
+}
